@@ -82,10 +82,11 @@ btn_debounce #(
 
 
 // Управление светодиодной лентой
+localparam LED_NUM = 16;
 reg [15:0] data_to_led;
 
 omdazz_WS2812b #(
-   .WS2812_LED_NUM(16),
+   .WS2812_LED_NUM(LED_NUM),
    .CLK_FRE       (TICKS_PER_SEC)
 ) u_ws2812 (
    .CLOCK_50(CLOCK_50),
@@ -121,7 +122,7 @@ seg7_4digit u_seg7 (
 
 // Локальные параметры
 reg [7:0] addr = 0;
-reg [5:0] len = 0;
+reg [4:0] len = 0;
 
 reg button_pushed;
 reg info_displayed;
@@ -155,9 +156,9 @@ always @(posedge CLOCK_50) begin
             display_counter <= info_displayed ? TICKS_PER_SEC : 2 * TICKS_PER_SEC;
 
             if (state == ST_SWITCH_ADDR) begin
-               addr <= addr + 8'd1;
+               addr <= addr + len < RX_DATA_WIDTH ? addr + 8'd1 : 8'd0;
             end else begin
-               len  <= len < 16 ? len + 5'd1 : 5'd8;
+               len  <= len < LED_NUM              ? len + 5'd1  : 5'd8;
             end
          end
 
@@ -165,9 +166,9 @@ always @(posedge CLOCK_50) begin
             display_counter <= info_displayed ? TICKS_PER_SEC : 2 * TICKS_PER_SEC;
 
             if (state == ST_SWITCH_ADDR) begin
-               addr <= addr - 8'd1;
+               addr <= addr > 0 ? addr - 8'd1 : RX_DATA_WIDTH - len;
             end else begin
-               len  <= len > 8 ? len - 5'd1 : 5'd16;
+               len  <= len > 8  ? len - 5'd1  : LED_NUM;
             end
          end
 
