@@ -9,21 +9,21 @@ module bin14_to_bcd4 (
 
     always @(*) begin
         shift = 30'd0;
-        shift[13:0] = bin > 9999 ? 9999 : bin;
+        shift[13:0] = bin > 9999 ? 14'd9999 : bin[13:0];
 
         for (i = 0; i < 14; i = i + 1) begin
             // Перед очередным сдвигом корректируем BCD-тетрады.
             if (shift[17:14] >= 5)
-                shift[17:14] = shift[17:14] + 3;
+                shift[17:14] = shift[17:14] + 4'd3;
 
             if (shift[21:18] >= 5)
-                shift[21:18] = shift[21:18] + 3;
+                shift[21:18] = shift[21:18] + 4'd3;
 
             if (shift[25:22] >= 5)
-                shift[25:22] = shift[25:22] + 3;
+                shift[25:22] = shift[25:22] + 4'd3;
 
             if (shift[29:26] >= 5)
-                shift[29:26] = shift[29:26] + 3;
+                shift[29:26] = shift[29:26] + 4'd3;
 
             shift = shift << 1;
         end

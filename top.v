@@ -22,16 +22,20 @@ localparam TICKS_PER_SEC = 50_000_000;
 localparam RX_DATA_WIDTH = 256;
 wire rx_ready;
 wire [RX_DATA_WIDTH-1:0] rx_data;
+wire [$clog2(RX_DATA_WIDTH + 1):0] rx_width;
+wire rx_con_fail;
+wire rx_inv_data;
 
 FO_RECEIVER_TEST #(
    .DATA_WIDTH(RX_DATA_WIDTH)
 ) u_receiver (
-   .CLOCK     (CLOCK_50),
-   .FO_INP    (INP),
-   .DATA      (rx_data),
-   .DATA_READY(rx_ready)
-   //.ERR_CONNECT_FAIL, 
-   //.ERR_INVALID_DATA 
+   .CLOCK       (CLOCK_50),
+   .FO_INP      (INP),
+   .DATA        (rx_data),
+   .RECEIV_WIDTH(rx_width),
+   .DATA_READY  (rx_ready),
+   .ERR_CONNECT_FAIL(rx_con_fail), 
+   .ERR_INVALID_DATA(rx_inv_data)
 );
 
 
@@ -81,8 +85,8 @@ btn_debounce #(
 reg [15:0] data_to_led;
 
 omdazz_WS2812b #(
-   .WS2812_NUM(16),
-   .CLK_FRE   (TICKS_PER_SEC)
+   .WS2812_LED_NUM(16),
+   .CLK_FRE       (TICKS_PER_SEC)
 ) u_ws2812 (
    .CLOCK_50(CLOCK_50),
    .LED_MASK(data_to_led),
@@ -179,7 +183,7 @@ always @(posedge CLOCK_50) begin
    if (display_counter > TICKS_PER_SEC) begin
       display_counter <= display_counter - 1;
       manual_data_out <= 1;
-      info_displayed <= 1;
+      info_displayed  <= 1;
 
       if (state == ST_SWITCH_ADDR) begin
          data_to_display <= 16'hADDF;  // Add
@@ -190,7 +194,7 @@ always @(posedge CLOCK_50) begin
    else if (display_counter > 0) begin
       display_counter <= display_counter - 1;
       manual_data_out <= 0;
-      info_displayed <= 1;
+      info_displayed  <= 1;
       dots = 4'b1111;
 
       if (state == ST_SWITCH_ADDR) begin
@@ -199,8 +203,9 @@ always @(posedge CLOCK_50) begin
          num_to_display <= len;
       end
    end 
-   else if (rx_ready) begin
-      info_displayed <= 0;
+   else if (rx_ready && ~rx_con_fail && ~rx_inv_data) begin
+      manual_data_out <= 0;
+      info_displayed  <= 0;
       dots = 4'b0000;
 
       case (len)
@@ -214,6 +219,16 @@ always @(posedge CLOCK_50) begin
          15: num_to_display <= rx_data[addr +: 15];
          16: num_to_display <= rx_data[addr +: 16];
          default: num_to_display <= rx_data[addr +: 8];
+      endcase
+   end
+   else if (rx_ready) begin
+      manual_data_out <= 1;
+
+      case ({rx_con_fail, rx_inv_data})
+         2'b00: data_to_display <= 16'hEEE0;  // EEE0
+         2'b01: data_to_display <= 16'hEEE1;  // EEE1
+         2'b10: data_to_display <= 16'hEEE2;  // EEE2
+         2'b11: data_to_display <= 16'hEEE3;  // EEE3
       endcase
    end
 end
