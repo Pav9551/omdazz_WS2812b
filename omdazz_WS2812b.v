@@ -10,20 +10,20 @@ module omdazz_WS2812b #(
 );
 
 
-parameter F_SCALE      = 50 / 27;     // conversion factor from 27 MHz to 50 MHz
+localparam F_SCALE      = 50 / 27;  // conversion factor from 27 MHz to 50 MHz
 
-parameter DELAY_1_HIGH = (CLK_FRE / 1_000_000 * 85 / 100 * F_SCALE) - 1;
-parameter DELAY_1_LOW  = (CLK_FRE / 1_000_000 * 40 / 100 * F_SCALE) - 1;
-parameter DELAY_0_HIGH = (CLK_FRE / 1_000_000 * 40 / 100 * F_SCALE) - 1;
-parameter DELAY_0_LOW  = (CLK_FRE / 1_000_000 * 85 / 100 * F_SCALE) - 1;
-parameter DELAY_RESET  = (CLK_FRE / 10 * F_SCALE) - 1;
+localparam DELAY_1_HIGH = (CLK_FRE / 1_000_000 * 85 / 100 * F_SCALE) - 1;
+localparam DELAY_1_LOW  = (CLK_FRE / 1_000_000 * 40 / 100 * F_SCALE) - 1;
+localparam DELAY_0_HIGH = (CLK_FRE / 1_000_000 * 40 / 100 * F_SCALE) - 1;
+localparam DELAY_0_LOW  = (CLK_FRE / 1_000_000 * 85 / 100 * F_SCALE) - 1;
+localparam DELAY_RESET  = (CLK_FRE / 10 * F_SCALE) - 1;
+localparam RESET         = 0;  // state machine declaration
 
-parameter RESET  = 0; // state machine declaration
-parameter DATA_SEND  = 1;
-parameter BIT_SEND_HIGH   = 2;
-parameter BIT_SEND_LOW   = 3;
+localparam DATA_SEND     = 1;
+localparam BIT_SEND_HIGH = 2;
+localparam BIT_SEND_LOW  = 3;
 
-reg [ 1:0] state       = 0; // synthesis preserve // main state machine control
+reg [ 1:0] state       = 0; // main state machine control
 reg [ 8:0] bit_send    = 0; // amount of bits sent // increase it for larger LED strips/matrix
 reg [ 8:0] data_send   = 0; // amount of data words sent // increase it for larger LED strips/matrix
 reg [31:0] clk_count   = 0; // delay control
