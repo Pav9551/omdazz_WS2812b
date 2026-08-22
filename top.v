@@ -21,22 +21,27 @@ localparam TICKS_PER_SEC = 50_000_000;
 // Получение данных с оптоволокна
 localparam RX_DATA_WIDTH = 256;
 wire rx_ready;
-wire [RX_DATA_WIDTH-1:0] rx_data;
-wire [$clog2(RX_DATA_WIDTH + 1):0] rx_width;
-wire rx_con_fail;
-wire rx_inv_data;
+wire [RX_DATA_WIDTH-1:0] rx_data_wire;
+wire [$clog2(RX_DATA_WIDTH + 1):0] rx_width_wire;
+wire rx_con_fail_wire;
+wire rx_inv_data_wire;
 
 FO_RECEIVER_TEST #(
    .DATA_WIDTH(RX_DATA_WIDTH)
 ) u_receiver (
    .CLOCK       (CLOCK_50),
    .FO_INP      (INP),
-   .DATA        (rx_data),
-   .RECEIV_WIDTH(rx_width),
+   .DATA        (rx_data_wire),
+   .RECEIV_WIDTH(rx_width_wire),
    .DATA_READY  (rx_ready),
-   .ERR_CONNECT_FAIL(rx_con_fail), 
-   .ERR_INVALID_DATA(rx_inv_data)
+   .ERR_CONNECT_FAIL(rx_con_fail_wire), 
+   .ERR_INVALID_DATA(rx_inv_data_wire)
 );
+
+reg [RX_DATA_WIDTH-1:0] rx_data;
+reg [$clog2(RX_DATA_WIDTH + 1):0] rx_width;
+reg rx_con_fail;
+reg rx_inv_data;
 
 
 // Кнопки
@@ -135,6 +140,15 @@ reg state = ST_SWITCH_ADDR;
 
 
 always @(posedge CLOCK_50) begin
+   // Чтение оптопередачи
+   if (rx_ready) begin
+      rx_data  <= rx_data_wire;
+      rx_width <= rx_width_wire;
+      rx_con_fail <= rx_con_fail_wire;
+      rx_inv_data <= rx_inv_data_wire;
+   end
+
+   // Обработка нажатий
    if (keys_filtered > 0 && display_counter < TICKS_PER_SEC) begin
       keys_latch <= keys_filtered | keys_latch;
       if (button_counter < TICKS_PER_SEC) begin
@@ -181,10 +195,12 @@ always @(posedge CLOCK_50) begin
       endcase
    end	
    
+   // Вывод данных
    if (display_counter > TICKS_PER_SEC) begin
       display_counter <= display_counter - 1;
       manual_data_out <= 1;
       info_displayed  <= 1;
+      dots = 4'b1111;
 
       if (state == ST_SWITCH_ADDR) begin
          data_to_display <= 16'hADDF;  // Add
@@ -204,26 +220,10 @@ always @(posedge CLOCK_50) begin
          num_to_display <= len;
       end
    end 
-   else if (rx_ready && ~rx_con_fail && ~rx_inv_data) begin
-      manual_data_out <= 0;
+   else if (rx_con_fail || rx_inv_data) begin
+      manual_data_out <= 1;
       info_displayed  <= 0;
       dots = 4'b0000;
-
-      case (len)
-         8:  num_to_display <= rx_data[addr +: 8];
-         9:  num_to_display <= rx_data[addr +: 9];
-         10: num_to_display <= rx_data[addr +: 10];
-         11: num_to_display <= rx_data[addr +: 11];
-         12: num_to_display <= rx_data[addr +: 12];
-         13: num_to_display <= rx_data[addr +: 13];
-         14: num_to_display <= rx_data[addr +: 14];
-         15: num_to_display <= rx_data[addr +: 15];
-         16: num_to_display <= rx_data[addr +: 16];
-         default: num_to_display <= rx_data[addr +: 8];
-      endcase
-   end
-   else if (rx_ready) begin
-      manual_data_out <= 1;
 
       case ({rx_con_fail, rx_inv_data})
          2'b00: data_to_display <= 16'hEEE0;  // EEE0
@@ -231,6 +231,26 @@ always @(posedge CLOCK_50) begin
          2'b10: data_to_display <= 16'hEEE2;  // EEE2
          2'b11: data_to_display <= 16'hEEE3;  // EEE3
       endcase
+   end
+   else begin
+      manual_data_out <= 0;
+      info_displayed  <= 0;
+      dots = 4'b0000;
+
+      case (len)
+         8:  data_to_led <= rx_data[addr +: 8];
+         9:  data_to_led <= rx_data[addr +: 9];
+         10: data_to_led <= rx_data[addr +: 10];
+         11: data_to_led <= rx_data[addr +: 11];
+         12: data_to_led <= rx_data[addr +: 12];
+         13: data_to_led <= rx_data[addr +: 13];
+         14: data_to_led <= rx_data[addr +: 14];
+         15: data_to_led <= rx_data[addr +: 15];
+         16: data_to_led <= rx_data[addr +: 16];
+         default: data_to_led <= rx_data[addr +: 8];
+      endcase
+
+      num_to_display = data_to_led;
    end
 end
 endmodule
