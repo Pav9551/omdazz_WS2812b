@@ -4,7 +4,7 @@
 `define REPEAT  // Дублирование передаваемых бит
 
 module FO_RECEIVER_TEST #(
-   parameter DATA_WIDTH      = 256,   // Размер пакета данных
+   parameter DATA_WIDTH      = 256,  // Размер пакета данных
    parameter TICK_LEN_RECEIV = 20,   // Длительность такта приёмника
    // Все следующие параметры должны быть кратны длине такта, иначе работоспособность не гарантируется!
    // Quartus не умеет в проверки. Единицы измерения такие же, что и у длины такта.
@@ -15,9 +15,10 @@ module FO_RECEIVER_TEST #(
    input CLOCK, 
    input FO_INP, 
    output [DATA_WIDTH-1:0] DATA,  // Полученные данные
+   output [COUNTER_WIDTH:0] RECEIV_WIDTH,  // Размер принятого пакета
    output DATA_READY,             // Сигнал готовности данных - высокий импульс 1 такт
    output ERR_CONNECT_FAIL,       // Потеря сигнала 
-   output ERR_INVALID_DATA        // Выскойи импульс в течение всего времени, пока DATA некорректна
+   output ERR_INVALID_DATA        // Высокий импульс в течение всего времени, пока DATA некорректна
 );
 
 wire curr_inp;
@@ -34,7 +35,7 @@ localparam RESET_TICKS   = (RESET_LEN   - MAX_ERROR) / TICK_LEN_RECEIV;
 localparam CONFAIL_LEN   = 4 * RESET_LEN / TICK_LEN_RECEIV;
 localparam CONFAIL_TICKS = (CONFAIL_LEN < 255) ? CONFAIL_LEN : 255;
 
-localparam COUNTER_WIDTH = $clog2(DATA_WIDTH);
+localparam COUNTER_WIDTH = $clog2(DATA_WIDTH + 1);
 localparam TIMER_WIDTH   = $clog2(CONFAIL_TICKS);
 
 `ifdef REPEAT
@@ -44,6 +45,7 @@ reg retransmission = 0;
 reg [COUNTER_WIDTH:0] bit_counter = 0;
 reg [DATA_WIDTH-1:0] data;
 assign DATA = data;
+assign RECEIV_WIDTH = bit_counter;
 
 reg data_ready;
 assign DATA_READY = data_ready;
@@ -80,7 +82,7 @@ always @(posedge CLOCK) begin
 `endif
          bit_counter <= 0;
          inv_data <= 0;
-         invalid_data <= (bit_counter != DATA_WIDTH) | inv_data;
+         invalid_data <= (bit_counter > DATA_WIDTH) | inv_data;
          data_ready <= 1;
       end
 
